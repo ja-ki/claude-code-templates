@@ -1,0 +1,16 @@
+{
+  "description": "Block git commits that contain common pre-commit issues: staged secrets/credentials, conflict markers, debug statements (console.log, debugger, binding.pry), and TODO/FIXME comments left in modified files. Catches problems before they enter the repository.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre-commit-validation.py"
+          }
+        ]
+      }
+    ]
+  }
+}

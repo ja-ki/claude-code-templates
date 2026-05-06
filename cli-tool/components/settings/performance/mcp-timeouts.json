@@ -1,0 +1,8 @@
+{
+  "description": "Performance-tuned timeout settings for MCP server operations. Raises startup and execution timeouts to handle slower networks and heavy MCP servers while capping output tokens to keep responses fast.",
+  "env": {
+    "MCP_TIMEOUT": "30000",
+    "MCP_TOOL_TIMEOUT": "60000",
+    "MAX_MCP_OUTPUT_TOKENS": "50000"
+  }
+}
