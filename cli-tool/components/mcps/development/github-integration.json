@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "github": {
+      "description": "GitHub integration for development workflows — manage repositories, branches, pull requests, issues, and code reviews directly from Claude Code.",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "<YOUR_TOKEN>"
+      }
+    }
+  }
+}
