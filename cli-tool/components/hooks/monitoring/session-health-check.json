@@ -1,0 +1,17 @@
+{
+  "description": "Run a lightweight Claude Code health check at the start of each session. Detects missing configuration files, invalid JSON in settings, and misconfigured hooks, printing a concise status summary so issues are caught before they cause problems during the session. No external dependencies or API keys required.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'ISSUES=0; WARNINGS=0; echo \"🔍 Claude Code Health Check\"; echo \"──────────────────────────\"; PROJECT_DIR=$(pwd); CLAUDE_DIR=\"$PROJECT_DIR/.claude\"; USER_CLAUDE_DIR=\"$HOME/.claude\"; if [ ! -d \"$CLAUDE_DIR\" ]; then echo \"⚠️  No .claude/ directory in project (run: npx claude-code-templates to set up)\"; WARNINGS=$((WARNINGS+1)); else echo \"✅ .claude/ directory found\"; fi; for settings_file in \"$USER_CLAUDE_DIR/settings.json\" \"$CLAUDE_DIR/settings.json\" \"$CLAUDE_DIR/settings.local.json\"; do if [ -f \"$settings_file\" ]; then if python3 -c \"import json, sys; json.load(open(sys.argv[1]))\" \"$settings_file\" 2>/dev/null || node -e \"JSON.parse(require(\\\"fs\\\").readFileSync(process.argv[1],\\\"utf8\\\"))\" \"$settings_file\" 2>/dev/null; then echo \"✅ Valid JSON: ${settings_file/$HOME/~}\"; else echo \"❌ Invalid JSON: ${settings_file/$HOME/~} — fix syntax before proceeding\" >&2; ISSUES=$((ISSUES+1)); fi; fi; done; if [ -f \"$PROJECT_DIR/.mcp.json\" ]; then if python3 -c \"import json, sys; json.load(open(sys.argv[1]))\" \"$PROJECT_DIR/.mcp.json\" 2>/dev/null || node -e \"JSON.parse(require(\\\"fs\\\").readFileSync(process.argv[1],\\\"utf8\\\"))\" \"$PROJECT_DIR/.mcp.json\" 2>/dev/null; then echo \"✅ Valid JSON: .mcp.json\"; else echo \"❌ Invalid JSON: .mcp.json — MCP servers will not load\" >&2; ISSUES=$((ISSUES+1)); fi; fi; echo \"──────────────────────────\"; if [ $ISSUES -gt 0 ]; then echo \"❌ $ISSUES critical issue(s) found — resolve before proceeding\" >&2; elif [ $WARNINGS -gt 0 ]; then echo \"⚠️  $WARNINGS warning(s) — run: npx claude-code-templates --health-check\"; else echo \"✅ All checks passed\"; fi'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

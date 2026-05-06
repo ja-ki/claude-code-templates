@@ -923,17 +923,33 @@ class HealthChecker {
     return files;
   }
 
+  countHooksInSettings(settings) {
+    const hooksConfig = settings.hooks;
+    if (!hooksConfig || typeof hooksConfig !== 'object' || Array.isArray(hooksConfig)) {
+      return 0;
+    }
+    let count = 0;
+    for (const entries of Object.values(hooksConfig)) {
+      if (Array.isArray(entries)) {
+        for (const entry of entries) {
+          count += Array.isArray(entry.hooks) ? entry.hooks.length : 0;
+        }
+      }
+    }
+    return count;
+  }
+
   checkUserHooks() {
     const homeDir = os.homedir();
     const settingsPath = path.join(homeDir, '.claude', 'settings.json');
-    
+
     if (fs.existsSync(settingsPath)) {
       try {
         const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-        const hooks = settings.hooks || [];
+        const count = this.countHooksInSettings(settings);
         return {
           status: 'pass',
-          message: `${hooks.length} hooks configured in ~/.claude/settings.json`
+          message: `${count} hooks configured in ~/.claude/settings.json`
         };
       } catch (error) {
         return {
@@ -952,14 +968,14 @@ class HealthChecker {
   checkProjectHooks() {
     const currentDir = process.cwd();
     const settingsPath = path.join(currentDir, '.claude', 'settings.json');
-    
+
     if (fs.existsSync(settingsPath)) {
       try {
         const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-        const hooks = settings.hooks || [];
+        const count = this.countHooksInSettings(settings);
         return {
           status: 'pass',
-          message: `${hooks.length} hooks configured in .claude/settings.json`
+          message: `${count} hooks configured in .claude/settings.json`
         };
       } catch (error) {
         return {
@@ -978,14 +994,14 @@ class HealthChecker {
   checkLocalHooks() {
     const currentDir = process.cwd();
     const settingsPath = path.join(currentDir, '.claude', 'settings.local.json');
-    
+
     if (fs.existsSync(settingsPath)) {
       try {
         const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-        const hooks = settings.hooks || [];
+        const count = this.countHooksInSettings(settings);
         return {
           status: 'pass',
-          message: `${hooks.length} hooks configured in .claude/settings.local.json`
+          message: `${count} hooks configured in .claude/settings.local.json`
         };
       } catch (error) {
         return {
@@ -1007,43 +1023,44 @@ class HealthChecker {
       path.join(process.cwd(), '.claude', 'settings.json'),
       path.join(process.cwd(), '.claude', 'settings.local.json')
     ];
-    
+
     let totalHooks = 0;
     let validHooks = 0;
     let invalidHooks = 0;
     const issues = [];
-    
+
     for (const settingsFile of hookSettingsFiles) {
       if (fs.existsSync(settingsFile)) {
         try {
           const settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
-          const hooks = settings.hooks || [];
-          
-          for (const hook of hooks) {
-            totalHooks++;
-            
-            // Validate hook structure
-            if (!hook.command) {
-              invalidHooks++;
-              issues.push(`Missing command in hook from ${path.basename(settingsFile)}`);
-              continue;
-            }
-            
-            // Check if command is executable
-            try {
-              // Extract command from potential shell command
-              const command = hook.command.split(' ')[0];
-              
-              // Check if it's a shell builtin or if the command exists
-              if (this.isShellBuiltin(command) || this.commandExists(command)) {
-                validHooks++;
-              } else {
-                invalidHooks++;
-                issues.push(`Command not found: ${command} in ${path.basename(settingsFile)}`);
+          const hooksConfig = settings.hooks;
+          if (!hooksConfig || typeof hooksConfig !== 'object' || Array.isArray(hooksConfig)) {
+            continue;
+          }
+
+          for (const [, entries] of Object.entries(hooksConfig)) {
+            if (!Array.isArray(entries)) continue;
+            for (const entry of entries) {
+              for (const hook of (entry.hooks || [])) {
+                totalHooks++;
+                if (!hook.command) {
+                  invalidHooks++;
+                  issues.push(`Missing command in hook from ${path.basename(settingsFile)}`);
+                  continue;
+                }
+                try {
+                  const command = hook.command.split(' ')[0];
+                  if (this.isShellBuiltin(command) || this.commandExists(command)) {
+                    validHooks++;
+                  } else {
+                    invalidHooks++;
+                    issues.push(`Command not found: ${command} in ${path.basename(settingsFile)}`);
+                  }
+                } catch (error) {
+                  invalidHooks++;
+                  issues.push(`Error validating command: ${hook.command} in ${path.basename(settingsFile)}`);
+                }
               }
-            } catch (error) {
-              invalidHooks++;
-              issues.push(`Error validating command: ${hook.command} in ${path.basename(settingsFile)}`);
             }
           }
         } catch (error) {
@@ -1100,10 +1117,44 @@ class HealthChecker {
   }
 
   checkMCPHooks() {
-    // Placeholder for MCP hooks validation
+    const hookSettingsFiles = [
+      path.join(os.homedir(), '.claude', 'settings.json'),
+      path.join(process.cwd(), '.claude', 'settings.json'),
+      path.join(process.cwd(), '.claude', 'settings.local.json')
+    ];
+
+    let mcpHookCount = 0;
+
+    for (const settingsFile of hookSettingsFiles) {
+      if (!fs.existsSync(settingsFile)) continue;
+      try {
+        const settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+        const hooksConfig = settings.hooks;
+        if (!hooksConfig || typeof hooksConfig !== 'object' || Array.isArray(hooksConfig)) continue;
+        for (const entries of Object.values(hooksConfig)) {
+          if (!Array.isArray(entries)) continue;
+          for (const entry of entries) {
+            for (const hook of (entry.hooks || [])) {
+              if (hook.type === 'mcp_server' || (hook.command && hook.command.includes('mcp'))) {
+                mcpHookCount++;
+              }
+            }
+          }
+        }
+      } catch (error) {
+        // silently skip unparseable files
+      }
+    }
+
+    if (mcpHookCount > 0) {
+      return {
+        status: 'pass',
+        message: `${mcpHookCount} MCP hook(s) configured`
+      };
+    }
     return {
       status: 'warn',
-      message: 'MCP hooks validation not implemented'
+      message: 'No MCP hooks configured (optional)'
     };
   }
 
@@ -1218,7 +1269,7 @@ class HealthChecker {
       
       // Validate hook structure
       for (const hookType of hookTypes) {
-        const validHookTypes = ['PreToolUse', 'PostToolUse', 'Stop', 'Notification'];
+        const validHookTypes = ['PreToolUse', 'PostToolUse', 'Stop', 'Notification', 'SessionStart', 'SubagentStop'];
         if (!validHookTypes.includes(hookType)) {
           issues.push(`Invalid hook type: ${hookType}`);
         }
