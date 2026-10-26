@@ -1,0 +1,3 @@
+# Инструменты проекта. Установка: `aftman install` (см. README)
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"
