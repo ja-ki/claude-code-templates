@@ -8,6 +8,8 @@ local Remotes = require(Shared.Remotes)
 local Heroes = require(Shared.Config.Heroes)
 local Rarities = require(Shared.Config.Rarities)
 local Economy = require(Shared.Config.Economy)
+local Worlds = require(Shared.Config.Worlds)
+local Upgrades = require(Shared.Config.Upgrades)
 local Widgets = require(script.Parent.Widgets)
 local State = require(script.Parent.State)
 local HudController = require(script.Parent.HudController)
@@ -21,17 +23,32 @@ local function heroCard(hero, data, order)
 	local owned = data.ownedHeroes[hero.id] == true
 	local selected = data.selectedHero == hero.id
 	local rarity = Rarities.get(hero.rarity)
+	local heroWorld = hero.world or 1
+	local worldOpen = Worlds.isUnlocked(heroWorld, data.highestLevelCleared)
+	local upgradeLevel = (data.heroUpgrades and tonumber(data.heroUpgrades[hero.id])) or 0
+	local maxUpgrade = State.computed().maxUpgradeLevel or Upgrades.maxLevel(1)
 
-	local card = Widgets.card(panel.content, 118, order)
+	local card = Widgets.card(panel.content, owned and 150 or 118, order)
 	Widgets.label({
-		Text = string.format("%s  •  %s  •  %s", hero.name, Heroes.ROLE_NAMES[hero.role] or hero.role, rarity.name),
+		Text = string.format(
+			"%s  •  %s  •  %s%s",
+			hero.name,
+			Heroes.ROLE_NAMES[hero.role] or hero.role,
+			rarity.name,
+			owned and string.format("  •  Ур. %d", upgradeLevel) or ""
+		),
 		TextColor3 = rarity.color,
 		TextSize = 20,
 		Size = UDim2.new(1, -150, 0, 24),
 		Parent = card,
 	})
 	Widgets.label({
-		Text = string.format("❤ %d   ⚔ %d   👟 %d", hero.hp, hero.damage, hero.speed),
+		Text = string.format(
+			"❤ %d   ⚔ %.0f   👟 %d",
+			math.floor(hero.hp * Upgrades.hpMult(upgradeLevel) + 0.5),
+			hero.damage * Upgrades.damageMult(upgradeLevel),
+			hero.speed
+		),
 		TextSize = 16,
 		Position = UDim2.fromOffset(0, 26),
 		Size = UDim2.new(1, -150, 0, 20),
@@ -62,6 +79,8 @@ local function heroCard(hero, data, order)
 		action = function()
 			Remotes.get("SelectHero"):FireServer(hero.id)
 		end
+	elseif not worldOpen then
+		text, color = "🔒 Мир " .. heroWorld, Colors.disabled
 	else
 		local canAfford = data.coins >= hero.price
 		text = "🪙 " .. Widgets.formatNumber(hero.price)
@@ -71,13 +90,44 @@ local function heroCard(hero, data, order)
 		end
 	end
 	Widgets.button(text, action, {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, 0, 0.5, 0),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 20),
 		Size = UDim2.fromOffset(140, 44),
 		BackgroundColor3 = color,
 		TextColor3 = (color == Colors.accent) and Color3.new(0, 0, 0) or Colors.text,
 		Parent = card,
 	})
+
+	-- Прокачка: цена растёт с каждым уровнем, предел — по открытому миру
+	if owned then
+		local atMax = upgradeLevel >= maxUpgrade
+		local cost = Upgrades.cost(upgradeLevel)
+		local info
+		if atMax then
+			info = upgradeLevel >= Upgrades.maxLevel(#Worlds.list) and "Прокачан до максимума!"
+				or string.format("Максимум для твоего мира (%d). Открой следующий мир!", maxUpgrade)
+		else
+			info = string.format("Прокачка %d → %d: +%d%% HP и урона", upgradeLevel, upgradeLevel + 1, math.floor(Upgrades.HP_PER_LEVEL * 100))
+		end
+		Widgets.label({
+			Text = info .. "  (в дуэлях не действует)",
+			TextSize = 14,
+			TextColor3 = Colors.accent,
+			Position = UDim2.fromOffset(0, 108),
+			Size = UDim2.new(1, -150, 0, 24),
+			Parent = card,
+		})
+		local canUpgrade = not atMax and data.coins >= cost
+		Widgets.button(atMax and "MAX" or ("⬆ 🪙 " .. Widgets.formatNumber(cost)), not atMax and function()
+			Remotes.get("UpgradeHero"):FireServer(hero.id)
+		end or nil, {
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, 0, 1, 0),
+			Size = UDim2.fromOffset(140, 36),
+			BackgroundColor3 = canUpgrade and Color3.fromRGB(150, 90, 230) or Colors.disabled,
+			Parent = card,
+		})
+	end
 end
 
 local function shopCard(kind, key, cfg, owned, order)
@@ -125,8 +175,22 @@ local function render()
 		ownedCount += 1
 	end
 	Widgets.sectionTitle(panel.content, string.format("Герои (получено %d из %d)", ownedCount, #Heroes.ORDER), nextOrder())
-	for _, heroId in ipairs(Heroes.ORDER) do
-		heroCard(Heroes.list[heroId], data, nextOrder())
+	-- Герои по мирам: дешёвые в первом, дорогие — дальше
+	for _, world in ipairs(Worlds.list) do
+		local unlocked = Worlds.isUnlocked(world.id, data.highestLevelCleared)
+		Widgets.label({
+			Text = string.format("%s Мир %d: %s", unlocked and "🌍" or "🔒", world.id, world.name),
+			TextSize = 17,
+			TextColor3 = unlocked and world.theme.accent or Colors.muted,
+			LayoutOrder = nextOrder(),
+			Parent = panel.content,
+		})
+		for _, heroId in ipairs(Heroes.ORDER) do
+			local hero = Heroes.list[heroId]
+			if (hero.world or 1) == world.id then
+				heroCard(hero, data, nextOrder())
+			end
+		end
 	end
 
 	local ownedPasses = (data.computed and data.computed.ownedPasses) or {}

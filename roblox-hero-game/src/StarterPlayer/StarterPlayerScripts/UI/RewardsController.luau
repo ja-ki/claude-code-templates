@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
 local Rewards = require(Shared.Config.Rewards)
+local Worlds = require(Shared.Config.Worlds)
 local Widgets = require(script.Parent.Widgets)
 local State = require(script.Parent.State)
 local HudController = require(script.Parent.HudController)
@@ -25,10 +26,17 @@ local function threshold(index)
 	return (thresholds and thresholds[index]) or Rewards.onlineThreshold(index)
 end
 
+-- Множитель наград по самому дальнему открытому миру (так же считает сервер)
+local function worldMult()
+	local world = Worlds.get(State.computed().maxWorld or 1) or Worlds.list[1]
+	return world.rewards
+end
+
 local function rewardText(reward)
-	local text = string.format("🪙 %d", reward.coins or 0)
+	local mult = worldMult()
+	local text = string.format("🪙 %d", math.floor((reward.coins or 0) * mult.coins + 0.5))
 	if reward.crystals and reward.crystals > 0 then
-		text ..= string.format("  💎 %d", reward.crystals)
+		text ..= string.format("  💎 %d", math.floor(reward.crystals * mult.crystals + 0.5))
 	end
 	return text
 end
@@ -131,7 +139,12 @@ local function render()
 		row(
 			nextOrder(),
 			string.format("Сундук за %d мин", tier.minutes),
-			string.format("🪙 %d–%d, шанс 💎 %d%%", tier.coins[1], tier.coins[2], math.floor(tier.crystalChance * 100)),
+			string.format(
+				"🪙 %d–%d, шанс 💎 %d%%",
+				math.floor(tier.coins[1] * worldMult().coins),
+				math.floor(tier.coins[2] * worldMult().coins),
+				math.floor(tier.crystalChance * 100)
+			),
 			buttonText,
 			ready,
 			function()

@@ -12,6 +12,8 @@ export type PlayerData = {
 	ownedHeroes: { [string]: boolean },
 	selectedHero: string,
 	highestLevelCleared: number,
+	currentWorld: number,
+	heroUpgrades: { [string]: number },
 	ownedPets: { OwnedPet },
 	equippedPets: { string }, -- uid
 	petSlots: number,

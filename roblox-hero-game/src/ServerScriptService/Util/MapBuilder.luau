@@ -14,6 +14,7 @@ local lobbySpawn = nil
 local levelArenaBusy = {}
 local duelArenaBusy = {}
 local wallParams = nil
+local lobbyResolver = nil -- function(player) -> точка спавна (задаёт WorldService)
 
 local function getMap()
 	local map = workspace:FindFirstChild("Map")
@@ -69,6 +70,7 @@ local function buildStubArena(name, center, size, color)
 		})
 	end
 
+	model:SetAttribute("Stub", true) -- заглушка: WorldService может перекрасить пол
 	model.Parent = getMap()
 	return model
 end
@@ -124,7 +126,18 @@ function MapBuilder.ensureLobby()
 	lobbySpawn = spawn
 end
 
-function MapBuilder.getLobbyPoint()
+-- WorldService сообщает, где спавнить игрока (хаб его текущего мира)
+function MapBuilder.setLobbyResolver(resolver)
+	lobbyResolver = resolver
+end
+
+function MapBuilder.getLobbyPoint(player)
+	if player and lobbyResolver then
+		local ok, point = pcall(lobbyResolver, player)
+		if ok and point then
+			return point
+		end
+	end
 	if not lobbySpawn or not lobbySpawn.Parent then
 		MapBuilder.ensureLobby()
 	end
@@ -137,7 +150,7 @@ function MapBuilder.acquireLevelArena()
 	for i = 1, World.MAX_LEVEL_ARENAS do
 		if not levelArenaBusy[i] then
 			levelArenaBusy[i] = true
-			local center = World.LEVEL_ARENA_ORIGIN + Vector3.new(0, 0, (i - 1) * World.ARENA_SPACING)
+			local center = World.LEVEL_ARENA_ORIGIN - Vector3.new(0, 0, (i - 1) * World.ARENA_SPACING)
 			local arena = getOrBuildArena("LevelArena_" .. i, center, World.LEVEL_ARENA_SIZE, Color3.fromRGB(120, 120, 135))
 			arena.slot = i
 			return arena
@@ -196,6 +209,15 @@ function MapBuilder.teleport(player, position, lookAt)
 		return
 	end
 	local standPos = position + Vector3.new(0, 3.5, 0)
+	-- При StreamingEnabled сначала подгружаем место назначения, чтобы не упасть сквозь пол
+	if workspace.StreamingEnabled then
+		pcall(function()
+			player:RequestStreamAroundAsync(standPos, 5)
+		end)
+		if player.Character ~= character or not character.Parent then
+			return
+		end
+	end
 	local cf
 	if lookAt and (Vector3.new(lookAt.X, 0, lookAt.Z) - Vector3.new(position.X, 0, position.Z)).Magnitude > 0.1 then
 		cf = CFrame.lookAt(standPos, Vector3.new(lookAt.X, standPos.Y, lookAt.Z))
@@ -205,8 +227,9 @@ function MapBuilder.teleport(player, position, lookAt)
 	character:PivotTo(cf)
 end
 
+-- «Лобби» = хаб текущего мира игрока
 function MapBuilder.teleportToLobby(player)
-	MapBuilder.teleport(player, MapBuilder.getLobbyPoint())
+	MapBuilder.teleport(player, MapBuilder.getLobbyPoint(player))
 end
 
 -- Параметры луча для проверки стен (стены арен + ледяные стены)

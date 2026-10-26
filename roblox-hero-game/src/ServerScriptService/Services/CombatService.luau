@@ -456,7 +456,7 @@ function Kinds.dot(ctx)
 		return
 	end
 
-	local tickDamage = ctx.hero.damage * (ability.dotMult or 0.5)
+	local tickDamage = ctx.baseDamage * (ability.dotMult or 0.5)
 	task.spawn(function()
 		for _ = 1, ability.dotTicks or 3 do
 			task.wait(ability.dotInterval or 1)
@@ -572,6 +572,7 @@ local function useAbility(player, slot, targetPos)
 	end
 
 	local hero = S.HeroService.getHeroConfig(player)
+	local baseDamage = S.HeroService.getDamage(player) -- с учётом прокачки
 	local ability = getAbility(hero, slot)
 	if not ability then
 		return
@@ -615,7 +616,8 @@ local function useAbility(player, slot, targetPos)
 		isUlt = isUlt,
 		dir = dir,
 		aimPoint = aimPoint,
-		damage = hero.damage * (ability.damageMult or 1),
+		baseDamage = baseDamage,
+		damage = baseDamage * (ability.damageMult or 1),
 		color = ability.fxColor or hero.color,
 	}
 

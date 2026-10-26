@@ -137,9 +137,11 @@ function BossService.groundUnderPlayers(enemy, maxCount)
 end
 
 -- Сюжетный босс уровня.
--- opts: level, position, context, color, onDeath(enemy, killer), spawnMinion()
+-- opts: level, position, context, color, onDeath(enemy, killer), spawnMinion(),
+--   name, scale, hpMult, damageMult — усиление босса (уровень/мир)
 function BossService.spawnStoryBoss(opts)
 	local cfg = Enemies.StoryBoss
+	local bossName = opts.name or cfg.name
 	local state = {
 		phase = 1,
 		nextSlam = now() + cfg.slam.firstDelay,
@@ -190,7 +192,7 @@ function BossService.spawnStoryBoss(opts)
 		enemy.model:SetAttribute("Phase", 2)
 		Fx.burst(enemy.root.Position, 14, DANGER_COLOR, 0.6)
 		for _, player in ipairs(enemy.context.getPlayers()) do
-			Net.notify(player, cfg.name .. " в ярости! Вторая фаза!", "warning")
+			Net.notify(player, bossName .. " в ярости! Вторая фаза!", "warning")
 		end
 		if opts.spawnMinion then
 			for _ = 1, cfg.phase2Minions do
@@ -200,11 +202,11 @@ function BossService.spawnStoryBoss(opts)
 	end
 
 	local enemy = S.EnemyService.spawnEnemy({
-		name = cfg.name,
-		hp = Enemies.bossHp(opts.level),
-		damage = Enemies.bossDamage(opts.level),
+		name = bossName,
+		hp = Enemies.bossHp(opts.level) * (opts.hpMult or 1),
+		damage = Enemies.bossDamage(opts.level) * (opts.damageMult or 1),
 		speed = cfg.speed,
-		scale = cfg.scale,
+		scale = opts.scale or cfg.scale,
 		color = opts.color or cfg.color,
 		attackRange = cfg.attackRange,
 		attackCooldown = cfg.attackCooldown,

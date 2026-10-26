@@ -1,5 +1,7 @@
 -- Точка входа сервера: создаёт Remote'ы, карту-заглушку и запускает сервисы.
 --
+-- Карту (миры-хабы, порталы, ворота) строит WorldService в start().
+--
 -- Порядок: require всех сервисов -> init(Services) у каждого -> start() у каждого.
 -- В init сервисы только запоминают друг друга и подписываются на сигналы,
 -- в start — подключают Remote'ы и запускают циклы. DataService стартует
@@ -16,14 +18,12 @@ Remotes.setupServer()
 StarterPlayer.LoadCharacterAppearance = false
 Players.RespawnTime = 3
 
-local MapBuilder = require(script.Parent.Util.MapBuilder)
-MapBuilder.ensureLobby()
-
 local SERVICE_ORDER = {
 	"DataService",
 	"CurrencyService",
 	"ShopService",
 	"HeroService",
+	"WorldService",
 	"CombatService",
 	"EnemyService",
 	"BossService",

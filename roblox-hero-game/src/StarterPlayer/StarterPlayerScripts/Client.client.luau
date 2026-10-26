@@ -14,6 +14,7 @@ local CONTROLLERS = {
 	"PetController",
 	"DuelController",
 	"RewardsController",
+	"MapController",
 }
 
 for _, name in ipairs(CONTROLLERS) do

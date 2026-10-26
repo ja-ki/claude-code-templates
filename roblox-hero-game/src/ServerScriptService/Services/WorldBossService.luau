@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Enemies = require(Shared.Config.Enemies)
 local Economy = require(Shared.Config.Economy)
+local Worlds = require(Shared.Config.Worlds)
 local Net = require(script.Parent.Parent.Util.Net)
 local PlayerState = require(script.Parent.Parent.Util.PlayerState)
 local MapBuilder = require(script.Parent.Parent.Util.MapBuilder)
@@ -97,8 +98,14 @@ local function onBossDefeated()
 		local share = total > 0 and damage / total or 0
 		if player and DataService.get(player) then
 			if share >= Config.MIN_SHARE then
-				local coins = S.CurrencyService.addCoins(player, Config.COINS_POOL * share, { boosted = true })
-				local crystals = S.CurrencyService.addCrystals(player, math.max(Config.MIN_CRYSTALS, Config.CRYSTALS_POOL * share), { boosted = true })
+				-- Чем дальше мир игрока, тем больше награда (яйца там дороже)
+				local worldRewards = Worlds.get(S.HeroService.getMaxWorld(player)).rewards
+				local coins = S.CurrencyService.addCoins(player, Config.COINS_POOL * share * worldRewards.coins, { boosted = true })
+				local crystals = S.CurrencyService.addCrystals(
+					player,
+					math.max(Config.MIN_CRYSTALS, Config.CRYSTALS_POOL * share) * worldRewards.crystals,
+					{ boosted = true }
+				)
 				local data = DataService.get(player)
 				data.stats.bossKills += 1
 				DataService.update(player)
@@ -223,30 +230,11 @@ function WorldBossService.start()
 	state.nextSpawnAt = now() + interval()
 
 	Net.on("JoinWorldBoss", function(player)
-		if state.phase ~= "active" then
-			Net.notify(player, "Мировой босс ещё не появился", "error")
-			return
-		end
-		if not PlayerState.isFree(player) then
-			Net.notify(player, "Сначала вернись в лобби", "error")
-			return
-		end
-		local arena = MapBuilder.getWorldBossArena()
-		PlayerState.set(player, "WorldBoss")
-		S.HeroService.healFull(player)
-		local side = math.random(0, 1) == 0 and -1 or 1
-		MapBuilder.teleport(player, MapBuilder.edgePoint(arena, side, 15) + Vector3.new(math.random(-20, 20), 0, 0), arena.center)
+		WorldBossService.join(player)
 	end)
 
 	Net.on("LeaveWorldBoss", function(player)
-		if PlayerState.get(player) == "WorldBoss" then
-			PlayerState.set(player, "Lobby")
-			if PlayerState.getCharacter(player) then
-				S.CombatService.clearStatus(player)
-				MapBuilder.teleportToLobby(player)
-				S.HeroService.healFull(player)
-			end
-		end
+		WorldBossService.leave(player)
 	end)
 
 	task.spawn(function()
@@ -258,6 +246,33 @@ function WorldBossService.start()
 			end
 		end
 	end)
+end
+
+function WorldBossService.join(player)
+	if state.phase ~= "active" then
+		Net.notify(player, "Мировой босс ещё не появился", "error")
+		return
+	end
+	if not PlayerState.isFree(player) then
+		Net.notify(player, "Сначала вернись в лобби", "error")
+		return
+	end
+	local arena = MapBuilder.getWorldBossArena()
+	PlayerState.set(player, "WorldBoss")
+	S.HeroService.healFull(player)
+	local side = math.random(0, 1) == 0 and -1 or 1
+	MapBuilder.teleport(player, MapBuilder.edgePoint(arena, side, 15) + Vector3.new(math.random(-20, 20), 0, 0), arena.center)
+end
+
+function WorldBossService.leave(player)
+	if PlayerState.get(player) == "WorldBoss" then
+		PlayerState.set(player, "Lobby")
+		if PlayerState.getCharacter(player) then
+			S.CombatService.clearStatus(player)
+			MapBuilder.teleportToLobby(player)
+			S.HeroService.healFull(player)
+		end
+	end
 end
 
 return WorldBossService

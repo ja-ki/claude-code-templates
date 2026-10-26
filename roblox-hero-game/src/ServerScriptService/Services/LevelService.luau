@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Levels = require(Shared.Config.Levels)
 local Enemies = require(Shared.Config.Enemies)
 local Economy = require(Shared.Config.Economy)
+local Worlds = require(Shared.Config.Worlds)
 local Net = require(script.Parent.Parent.Util.Net)
 local Validate = require(script.Parent.Parent.Util.Validate)
 local PlayerState = require(script.Parent.Parent.Util.PlayerState)
@@ -65,13 +66,23 @@ local function pickSpawnPoint(session)
 	return point
 end
 
+-- Множители мира, в котором находится уровень
+local function worldOf(level)
+	return Worlds.get(Levels.list[level].world or Worlds.worldOfLevel(level)) or Worlds.list[1]
+end
+
+local function killCoins(level)
+	return Economy.coinsPerKill(level) * worldOf(level).rewards.coins
+end
+
 local function spawnWaveEnemy(session)
 	local levelCfg = Levels.list[session.level]
+	local difficulty = worldOf(session.level).difficulty
 	session.alive += 1
 	S.EnemyService.spawnEnemy({
 		name = Enemies.Basic.name,
-		hp = Enemies.hp(session.level),
-		damage = Enemies.damage(session.level),
+		hp = Enemies.hp(session.level) * difficulty.enemyHp,
+		damage = Enemies.damage(session.level) * difficulty.enemyDamage,
 		speed = Enemies.Basic.speed,
 		scale = levelCfg.enemyScale,
 		color = levelCfg.enemyColor,
@@ -83,7 +94,7 @@ local function spawnWaveEnemy(session)
 		onDeath = function(_, killer)
 			session.alive -= 1
 			if not session.ended and killer == session.player then
-				S.CurrencyService.addCoins(session.player, Economy.coinsPerKill(session.level), { boosted = true })
+				S.CurrencyService.addCoins(session.player, killCoins(session.level), { boosted = true })
 			end
 		end,
 	})
@@ -97,11 +108,18 @@ local function completeLevel(session)
 		return
 	end
 
-	local reward = Economy.levelClearBonus(session.level) + Economy.coinsPerKill(session.level) * Economy.BOSS_KILL_COINS_MULT
+	local world = worldOf(session.level)
+	local reward = Economy.levelClearBonus(session.level) * world.rewards.coins + killCoins(session.level) * Economy.BOSS_KILL_COINS_MULT
 	local coins = S.CurrencyService.addCoins(player, reward, { boosted = true })
 	local firstClear = session.level > data.highestLevelCleared
+	local unlockedWorld = nil
 	if firstClear then
+		local maxWorldBefore = Worlds.maxUnlocked(data.highestLevelCleared)
 		data.highestLevelCleared = session.level
+		local maxWorldAfter = Worlds.maxUnlocked(data.highestLevelCleared)
+		if maxWorldAfter > maxWorldBefore then
+			unlockedWorld = Worlds.get(maxWorldAfter)
+		end
 	end
 	data.stats.bossKills += 1
 	DataService.update(player)
@@ -114,8 +132,13 @@ local function completeLevel(session)
 		firstClear = firstClear,
 		nextLevel = Levels.list[session.level + 1] and session.level + 1 or nil,
 		returnIn = Levels.RETURN_DELAY,
+		unlockedWorldId = unlockedWorld and unlockedWorld.id or nil,
+		unlockedWorldName = unlockedWorld and unlockedWorld.name or nil,
 	})
 	Net.notify(player, string.format("Уровень %d пройден! +%d монет", session.level, coins), "success")
+	if unlockedWorld then
+		Net.notify(player, string.format("Открыт новый мир: %s! Иди к большим воротам в хабе.", unlockedWorld.name), "success")
+	end
 
 	task.wait(Levels.RETURN_DELAY)
 	endSession(session, "cleared")
@@ -152,12 +175,20 @@ local function runSession(session)
 	if session.ended then
 		return
 	end
-	sendState(session, { state = "boss", bossName = Enemies.StoryBoss.name })
+	local bossCfg = levelCfg.boss or {}
+	local difficulty = worldOf(session.level).difficulty
+	local bossName = bossCfg.name or Enemies.StoryBoss.name
+	sendState(session, { state = "boss", bossName = bossName, isWorldBoss = bossCfg.worldBoss == true })
 	session.boss = S.BossService.spawnStoryBoss({
 		level = session.level,
 		position = MapBuilder.edgePoint(session.arena, 1, 20),
 		context = session.context,
-		color = levelCfg.bossColor,
+		color = bossCfg.color or levelCfg.bossColor,
+		name = bossName,
+		scale = bossCfg.scale,
+		-- Сила босса растёт и с уровнем (формула), и с миром (difficulty)
+		hpMult = (bossCfg.hpMult or 1) * difficulty.bossHp,
+		damageMult = (bossCfg.damageMult or 1) * difficulty.bossDamage,
 		onDeath = function()
 			session.bossDefeated = true
 		end,
@@ -199,6 +230,7 @@ local function startLevel(player, level)
 		Net.notify(player, "Все арены заняты, попробуй через минуту", "error")
 		return
 	end
+	S.WorldService.themeArena(arena, worldOf(level).id)
 
 	local session = {
 		player = player,
@@ -225,6 +257,11 @@ local function startLevel(player, level)
 	MapBuilder.teleport(player, MapBuilder.edgePoint(arena, -1, 12), arena.center)
 
 	local _, _, humanoid = PlayerState.getCharacter(player)
+	if not humanoid then
+		-- Персонаж пропал во время телепорта
+		endSession(session, "knockout")
+		return
+	end
 	local function onKnockout()
 		if not session.ended then
 			sendState(session, { state = "failed" })
@@ -243,6 +280,9 @@ local function startLevel(player, level)
 		end
 	end)
 end
+
+-- Нужна порталам уровней в хабах (WorldService)
+LevelService.startLevel = startLevel
 
 function LevelService.getSession(player)
 	return sessions[player]

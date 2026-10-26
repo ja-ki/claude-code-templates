@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rewards = require(Shared.Config.Rewards)
+local Worlds = require(Shared.Config.Worlds)
 local Net = require(script.Parent.Parent.Util.Net)
 local Validate = require(script.Parent.Parent.Util.Validate)
 local DataService = require(script.Parent.DataService)
@@ -67,13 +68,19 @@ local function describe(coins, crystals)
 	return text
 end
 
+-- Награды растут вместе с самым дальним открытым миром игрока
+local function worldRewards(player)
+	return Worlds.get(S.HeroService.getMaxWorld(player)).rewards
+end
+
 local function grant(player, reward)
+	local mult = worldRewards(player)
 	local coins, crystals = 0, 0
 	if reward.coins and reward.coins > 0 then
-		coins = S.CurrencyService.addCoins(player, reward.coins)
+		coins = S.CurrencyService.addCoins(player, reward.coins * mult.coins)
 	end
 	if reward.crystals and reward.crystals > 0 then
-		crystals = S.CurrencyService.addCrystals(player, reward.crystals)
+		crystals = S.CurrencyService.addCrystals(player, reward.crystals * mult.crystals)
 	end
 	return coins, crystals
 end

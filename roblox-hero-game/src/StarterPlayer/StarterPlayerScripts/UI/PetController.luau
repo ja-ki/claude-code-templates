@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
 local Pets = require(Shared.Config.Pets)
 local Rarities = require(Shared.Config.Rarities)
+local Worlds = require(Shared.Config.Worlds)
 local Widgets = require(script.Parent.Widgets)
 local State = require(script.Parent.State)
 local HudController = require(script.Parent.HudController)
@@ -31,7 +32,7 @@ local function eggCard(egg, data, order)
 
 	local card = Widgets.card(panel.content, 60 + #lines * 20, order)
 	Widgets.label({
-		Text = string.format("🥚 %s — %d 💎", egg.name, egg.price),
+		Text = string.format("🥚 %s — %d 💎  (мир %d)", egg.name, egg.price, egg.world or 1),
 		TextSize = 20,
 		Size = UDim2.new(1, -150, 0, 24),
 		Parent = card,
@@ -45,10 +46,12 @@ local function eggCard(egg, data, order)
 		Size = UDim2.new(1, -150, 0, 24 + #lines * 20),
 		Parent = card,
 	})
-	local canAfford = (egg.currency == "crystals" and data.crystals or data.coins) >= egg.price
-	Widgets.button("Открыть", function()
+	local eggWorld = egg.world or 1
+	local worldOpen = Worlds.isUnlocked(eggWorld, data.highestLevelCleared)
+	local canAfford = worldOpen and (egg.currency == "crystals" and data.crystals or data.coins) >= egg.price
+	Widgets.button(worldOpen and "Открыть" or ("🔒 Мир " .. eggWorld), worldOpen and function()
 		Remotes.get("OpenEgg"):FireServer(egg.id)
-	end, {
+	end or nil, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, 0, 0, 0),
 		Size = UDim2.fromOffset(140, 44),

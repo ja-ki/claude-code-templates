@@ -52,6 +52,8 @@ local function makeDefaultData()
 		ownedHeroes = { [Heroes.DEFAULT_HERO] = true },
 		selectedHero = Heroes.DEFAULT_HERO,
 		highestLevelCleared = 0,
+		currentWorld = 1, -- в каком мире-хабе появляется игрок
+		heroUpgrades = {}, -- [heroId] = уровень прокачки
 		ownedPets = {},
 		equippedPets = {},
 		petSlots = Pets.BASE_SLOTS,

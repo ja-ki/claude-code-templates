@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Pets = require(Shared.Config.Pets)
 local Economy = require(Shared.Config.Economy)
+local Worlds = require(Shared.Config.Worlds)
 local Net = require(script.Parent.Parent.Util.Net)
 local Validate = require(script.Parent.Parent.Util.Validate)
 local PlayerState = require(script.Parent.Parent.Util.PlayerState)
@@ -151,6 +152,11 @@ function PetService.start()
 			return
 		end
 		local data = DataService.get(player)
+		local eggWorld = egg.world or 1
+		if not Worlds.isUnlocked(eggWorld, data.highestLevelCleared) then
+			Net.notify(player, string.format("%s откроется в мире %d: %s", egg.name, eggWorld, Worlds.get(eggWorld).name), "error")
+			return
+		end
 		if #data.ownedPets >= Pets.MAX_INVENTORY then
 			Net.notify(player, "Инвентарь петов полон", "error")
 			return

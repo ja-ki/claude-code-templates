@@ -138,6 +138,7 @@ local function finish(duel, winner, reason)
 				end
 				if PlayerState.getCharacter(player) then
 					MapBuilder.teleportToLobby(player)
+					S.HeroService.applyStats(player) -- возвращаем прокачку
 					S.HeroService.healFull(player)
 				end
 			end
@@ -162,6 +163,7 @@ local function startDuel(a, b)
 
 	for _, player in ipairs({ a, b }) do
 		PlayerState.set(player, "Duel")
+		S.HeroService.applyStats(player) -- в дуэли без прокачки
 		S.HeroService.healFull(player)
 	end
 	MapBuilder.teleport(a, MapBuilder.edgePoint(arena, -1, 8), arena.center)

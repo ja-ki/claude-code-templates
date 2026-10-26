@@ -14,6 +14,8 @@ Remotes.Definitions = {
 	-- ===== Клиент -> сервер (только НАМЕРЕНИЯ, сервер всё проверяет) =====
 	BuyHero = { kind = "Event", rate = 1, burst = 3 }, -- (heroId)
 	SelectHero = { kind = "Event", rate = 2, burst = 4 }, -- (heroId)
+	UpgradeHero = { kind = "Event", rate = 3, burst = 6 }, -- (heroId)
+	TravelToWorld = { kind = "Event", rate = 1, burst = 2 }, -- (worldId)
 	UseAbility = { kind = "Event", rate = 12, burst = 20 }, -- (slot, targetPos)
 	StartLevel = { kind = "Event", rate = 1, burst = 2 }, -- (level)
 	LeaveLevel = { kind = "Event", rate = 1, burst = 2 }, -- ()
@@ -37,6 +39,7 @@ Remotes.Definitions = {
 	DuelState = { kind = "Event" }, -- (payload)
 	WorldBossState = { kind = "Event" }, -- (payload)
 	EggResult = { kind = "Event" }, -- (payload)
+	OpenPanel = { kind = "Event" }, -- (panelName) — подошёл к стойке в хабе
 
 	-- ===== Функции =====
 	GetData = { kind = "Function", rate = 2, burst = 5 }, -- () -> snapshot

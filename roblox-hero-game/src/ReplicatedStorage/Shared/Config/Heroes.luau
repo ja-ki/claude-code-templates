@@ -13,13 +13,14 @@
 --   multi_hit       — серия ударов по одной цели (hits, interval)
 --   freeze          — урон и оглушение всех вокруг (radius, stunDuration)
 -- Ультимейт заряжается нанесённым уроном: нужно набрать chargeRequired.
+-- world — с какого мира героя можно купить (дешёвые — в первом мире).
 
 local Heroes = {}
 
 Heroes.DEFAULT_HERO = "thunderer"
 
 -- Порядок показа в магазине
-Heroes.ORDER = { "thunderer", "shadow", "cryos" }
+Heroes.ORDER = { "thunderer", "boulder", "shadow", "ranger_x", "cryos", "flame" }
 
 Heroes.ROLE_NAMES = {
 	Tank = "Танк",
@@ -31,6 +32,7 @@ Heroes.ROLE_NAMES = {
 Heroes.list = {
 	thunderer = {
 		id = "thunderer",
+		world = 1, -- продаётся с мира 1
 		name = "Громобой",
 		role = "Brawler",
 		rarity = "Common",
@@ -80,6 +82,7 @@ Heroes.list = {
 
 	shadow = {
 		id = "shadow",
+		world = 1, -- продаётся с мира 1
 		name = "Тень",
 		role = "Brawler",
 		rarity = "Rare",
@@ -130,6 +133,7 @@ Heroes.list = {
 
 	cryos = {
 		id = "cryos",
+		world = 2, -- продаётся с мира 2
 		name = "Криос",
 		role = "Mage",
 		rarity = "Epic",
@@ -189,6 +193,175 @@ Heroes.list = {
 			damageMult = 2,
 			stunDuration = 3,
 			fxColor = Color3.fromRGB(200, 245, 255),
+		},
+	},
+
+	boulder = {
+		id = "boulder",
+		world = 1,
+		name = "Булыжник",
+		role = "Tank",
+		rarity = "Common",
+		price = 500,
+		hp = 160,
+		damage = 8,
+		speed = 14,
+		color = Color3.fromRGB(140, 120, 100),
+		accentColor = Color3.fromRGB(230, 140, 40),
+		description = "Каменный танк: много здоровья, оглушает всех вокруг.",
+		basic = { name = "Удар", kind = "melee", cooldown = 0.7, range = 7, damageMult = 1.1 },
+		abilities = {
+			{
+				id = "quake",
+				name = "Землетрясение",
+				kind = "aoe_self",
+				cooldown = 7,
+				radius = 12,
+				damageMult = 2,
+				fxColor = Color3.fromRGB(200, 160, 110),
+			},
+			{
+				id = "ram",
+				name = "Таран",
+				kind = "dash",
+				cooldown = 6,
+				distance = 18,
+				radius = 6,
+				damageMult = 1.5,
+				fxColor = Color3.fromRGB(230, 140, 40),
+			},
+		},
+		ultimate = {
+			id = "stone_fortress",
+			name = "Каменная крепость",
+			kind = "freeze",
+			cooldown = 1,
+			chargeRequired = 150,
+			radius = 16,
+			damageMult = 1.5,
+			stunDuration = 2.5,
+			fxColor = Color3.fromRGB(180, 150, 120),
+		},
+	},
+
+	ranger_x = {
+		id = "ranger_x",
+		world = 2,
+		name = "Рейнджер-Х",
+		role = "Ranged",
+		rarity = "Rare",
+		price = 4000,
+		hp = 85,
+		damage = 13,
+		speed = 19,
+		color = Color3.fromRGB(60, 150, 80),
+		accentColor = Color3.fromRGB(255, 230, 120),
+		description = "Стрелок: бьёт издалека и отпрыгивает от врагов.",
+		basic = {
+			name = "Выстрел",
+			kind = "projectile",
+			cooldown = 0.45,
+			range = 50,
+			radius = 1.5,
+			damageMult = 0.8,
+			projectileSpeed = 160,
+			fxColor = Color3.fromRGB(255, 240, 150),
+		},
+		abilities = {
+			{
+				id = "charged_shot",
+				name = "Заряженный выстрел",
+				kind = "projectile",
+				cooldown = 5,
+				range = 70,
+				radius = 2.5,
+				damageMult = 2.6,
+				projectileSpeed = 180,
+				fxColor = Color3.fromRGB(255, 220, 60),
+			},
+			{
+				id = "leap",
+				name = "Отскок",
+				kind = "dash",
+				cooldown = 6,
+				distance = 20,
+				radius = 0,
+				damageMult = 0, -- только перемещение
+				fxColor = Color3.fromRGB(120, 220, 140),
+			},
+		},
+		ultimate = {
+			id = "arrow_rain",
+			name = "Град стрел",
+			kind = "storm",
+			cooldown = 1,
+			chargeRequired = 170,
+			range = 50,
+			radius = 14,
+			ticks = 6,
+			interval = 0.4,
+			damageMult = 1.3,
+			fxColor = Color3.fromRGB(255, 240, 150),
+		},
+	},
+
+	flame = {
+		id = "flame",
+		world = 3,
+		name = "Пламень",
+		role = "Mage",
+		rarity = "Legendary",
+		price = 20000,
+		hp = 110,
+		damage = 20,
+		speed = 18,
+		color = Color3.fromRGB(255, 110, 30),
+		accentColor = Color3.fromRGB(255, 230, 80),
+		description = "Легендарный огненный маг. Огненные шары и метеоритный дождь.",
+		basic = {
+			name = "Искра",
+			kind = "projectile",
+			cooldown = 0.6,
+			range = 45,
+			radius = 2,
+			damageMult = 0.9,
+			projectileSpeed = 140,
+			fxColor = Color3.fromRGB(255, 160, 40),
+		},
+		abilities = {
+			{
+				id = "fireball",
+				name = "Огненный шар",
+				kind = "projectile",
+				cooldown = 4,
+				range = 60,
+				radius = 4,
+				damageMult = 2.2,
+				projectileSpeed = 100,
+				fxColor = Color3.fromRGB(255, 90, 20),
+			},
+			{
+				id = "fire_ring",
+				name = "Огненное кольцо",
+				kind = "aoe_self",
+				cooldown = 8,
+				radius = 14,
+				damageMult = 2,
+				fxColor = Color3.fromRGB(255, 140, 30),
+			},
+		},
+		ultimate = {
+			id = "meteor_rain",
+			name = "Метеоритный дождь",
+			kind = "storm",
+			cooldown = 1,
+			chargeRequired = 200,
+			range = 45,
+			radius = 18,
+			ticks = 6,
+			interval = 0.45,
+			damageMult = 1.6,
+			fxColor = Color3.fromRGB(255, 120, 30),
 		},
 	},
 }
